@@ -1,0 +1,246 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+:root {
+  font-family: "DM Sans", "Avenir Next", sans-serif;
+  color: #202b2b;
+  background: #f7f8f6;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --ink: #202b2b;
+  --muted: #687373;
+  --paper: #f7f8f6;
+  --line: #e4e9e6;
+  --blood: #c9343b;
+  --blood-dark: #a9232c;
+  --mint: #e8f2ed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--paper);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+option {
+  color: var(--ink);
+  background-color: var(--paper);
+}
+
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgb(201 52 59 / 30%);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: white;
+  background: var(--blood);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.nav-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  color: #64716c;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nav-link:hover,
+.nav-link-active {
+  color: #b4232d;
+  background: #fff1f1;
+}
+
+.dark .nav-link {
+  color: #a1afaa;
+}
+
+.dark .nav-link:hover,
+.dark .nav-link-active {
+  color: #fecaca;
+  background: #351c1e;
+}
+
+.nav-icon-button {
+  display: inline-flex;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e4e9e6;
+  border-radius: 0.625rem;
+  color: #56635e;
+  background: #fff;
+}
+
+.app-main button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+.nav-icon-button:hover {
+  border-color: #efb8bb;
+  color: #b4232d;
+  background: #fff7f7;
+}
+
+.dark .nav-icon-button {
+  border-color: #2a3833;
+  color: #b2beb9;
+  background: #1b2723;
+}
+
+.dark .nav-icon-button:hover {
+  border-color: #77363a;
+  color: #fecaca;
+  background: #351c1e;
+}
+
+.mobile-nav {
+  display: grid;
+  gap: 0.25rem;
+  border-top: 1px solid var(--line);
+  padding: 0.75rem 0 1rem;
+}
+
+.mobile-nav .nav-link {
+  min-height: 2.75rem;
+}
+
+.app-main [class*="rounded-[2.5rem]"],
+.app-main [class*="rounded-[3rem]"] {
+  border-radius: 1rem;
+}
+
+.app-main [class*="shadow-2xl"] {
+  --tw-shadow: 0 16px 36px -26px rgb(22 43 34 / 30%);
+  box-shadow: var(--tw-shadow);
+}
+
+.app-main [class*="shadow-xl"] {
+  --tw-shadow: 0 12px 28px -24px rgb(22 43 34 / 28%);
+  box-shadow: var(--tw-shadow);
+}
+
+.home-hero {
+  animation: hero-arrive 650ms ease-out both;
+}
+
+@keyframes hero-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dark {
+  color-scheme: dark;
+  --ink: #eef4f1;
+  --muted: #a1afaa;
+  --paper: #121b19;
+  --line: #2a3833;
+  background: var(--paper);
+}
+
+.dark body {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .app-main > * {
+    min-width: 0;
+  }
+
+  .app-main :is(.grid, .flex) > * {
+    min-width: 0;
+  }
+
+  .app-main h1 {
+    font-size: clamp(1.75rem, 8.5vw, 2.5rem);
+    line-height: 1.12;
+  }
+
+  .app-main .p-10 {
+    padding: 1.25rem;
+  }
+
+  .app-main [class~="space-y-12"] > :not(:first-child) {
+    margin-top: 2rem;
+  }
+
+  .app-main [role="alert"],
+  .app-main [role="status"] {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 350px) {
+  .app-nav > div {
+    padding-inline: 0.5rem;
+  }
+
+  .app-nav > div > div:first-child {
+    gap: 0.5rem;
+  }
+
+  .app-nav .nav-icon-button {
+    width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "LifeLink",
+  "short_name": "LifeLink",
+  "description": "Find compatible blood donors, blood banks, and donation camps near you.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8f6",
+  "theme_color": "#c9343b",
+  "icons": [
+    {
+      "src": "/lifelink.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

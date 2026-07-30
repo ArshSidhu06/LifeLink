@@ -1,0 +1,399 @@
+LIFELINK - PROJECT OVERVIEW AND TECHNICAL REPORT
+Prepared: 29 November 2026
+
+1. PROJECT SUMMARY
+
+LifeLink is a mobile-first web application for connecting people seeking blood
+with compatible donors and blood banks. It also supports blood-bank inventory,
+donation camps, request notifications, and an administrator dashboard.
+
+The application is built with React and Vite. Supabase provides authentication,
+PostgreSQL storage, row-level security, database functions, and Realtime events.
+The user interface retains the existing LifeLink red/white visual design and
+supports light and dark styling.
+
+The owner reports that the frontend has been deployed to Vercel. This report
+describes the local project files and current implementation; it does not
+independently verify the live Vercel deployment or live Supabase project.
+
+2. TECHNOLOGY STACK
+
+- React 19 and React DOM: frontend and component rendering.
+- Vite 8: local development server and production build.
+- React Router: client-side page routing and protected routes.
+- Tailwind CSS 4 and project CSS: styling and responsive layouts.
+- Supabase JavaScript client: Auth, Postgres queries/RPCs, and Realtime.
+- PostgreSQL on Supabase: persistent application records, triggers, views,
+  database functions, indexes, and row-level security.
+- Recharts: administrator analytics charts.
+- Leaflet and React Leaflet: map view on the blood search page.
+- date-fns: donation eligibility and date calculations.
+- lucide-react: interface icons.
+- oxlint: linting.
+
+Package scripts:
+- npm run dev: start Vite development server.
+- npm run build: create the production bundle in dist/.
+- npm run preview: preview the production bundle locally.
+- npm run lint: run oxlint.
+
+There is no test script in package.json.
+
+3. APPLICATION ARCHITECTURE
+
+Entry point: src/main.jsx
+- Mounts the React application.
+- Wraps it with BrowserRouter, ToastProvider, AuthProvider, and DataProvider.
+- Loads the app CSS and Leaflet CSS.
+
+Routing and authorization: src/App.jsx
+- Defines the public home, login, search, and camp pages.
+- Protects donor, bank, admin, seeker-request, and notification routes.
+- Redirects signed-out visitors from protected pages to /login.
+- Redirects authenticated users away from pages their role cannot access.
+- Sets the document title based on the current route.
+- Displays application-wide authentication or data-loading errors.
+- Provides a not-found page for unknown routes.
+
+Authentication: src/context/AuthContext.jsx and src/services/api.js
+- Email/password sign-in uses Supabase Auth.
+- Sign-up metadata contains profile fields and the selected role; the database
+  trigger creates associated profile/donor/bank records.
+- Session restore and auth changes use the Supabase client.
+- Passwords are handled by Supabase Auth, not stored in application tables.
+- The application has no direct localStorage calls. Supabase Auth's client
+  manages session persistence in the browser.
+- Account creation gets an immediate session only if Supabase email
+  confirmation is disabled for the project.
+
+Data access: src/services/api.js
+- This is the application's single data-access layer.
+- Converts Supabase rows and views to frontend object shapes.
+- Uses database RPCs for protected or transactional actions, including creating,
+  accepting, fulfilling, and expiring requests, analytics, and user removal.
+- Realtime subscription methods listen for notifications, camp changes, and
+  request changes.
+- Errors returned by Supabase are raised for the context and page to display.
+
+Shared application data: src/context/DataContext.jsx
+- Loads donor, bank, request, camp, notification, and (for administrators)
+  user and analytics data.
+- Refreshes records after user actions.
+- Listens for Supabase Realtime changes and refreshes affected application
+  data.
+- Exposes actions to page components, such as creating requests/camps,
+  responding to requests, updating bank inventory, RSVP-ing, and marking
+  notifications read.
+
+Notifications and data states:
+- src/context/ToastContext.jsx provides success and error toast messages.
+- src/components/DataState.jsx provides loading skeletons, empty states, and
+  retryable error states.
+- src/components/Navbar.jsx provides responsive navigation, theme control,
+  notification bell/unread count, and sign-out.
+
+4. USER ROLES AND PAGES
+
+Unauthenticated visitors:
+- Home (/): overview and entry point for finding blood.
+- Login (/login): sign-in and account creation for seeker, donor, and bank
+  roles.
+- Search (/search): blood donor and blood-bank search; authenticated
+  non-seekers are redirected away.
+- Camps (/camps): public donation-camp listing; RSVP is limited to signed-in
+  donors.
+
+Seeker:
+- My requests (/my-requests): view request status and its timeline, view donor
+  contact after an eligible donor accepts, and mark the request fulfilled.
+- Can search by city and recipient blood group, urgency, and units.
+- Can submit requests to a selected donor/bank through the search experience.
+
+Donor:
+- Donor dashboard (/donor): donor blood group, eligibility, donation-related
+  information, and contact details for requests the donor accepted.
+- Notifications (/notifications): view matched requests and accept or ignore
+  them. The interface disables accept for donors currently ineligible.
+- Camps: view camps and RSVP.
+- Donors do not have the seeker search or My Requests navigation.
+
+Blood bank:
+- Bank dashboard (/bank): stock inventory, add blood batches, review incoming
+  requests, and create donation camps.
+- A new bank starts unapproved and is identified as awaiting administrator
+  approval. Its bank listing and inventory remain subject to approval checks.
+
+Administrator:
+- Admin dashboard (/admin): approve banks, remove accounts, view user/request/
+  donor/bank data, and inspect system analytics.
+- Admin role is assigned through a privileged SQL operation described in
+  README.md; public sign-up does not permit creating an admin role.
+
+5. DATABASE DESIGN
+
+The full initial database setup is in supabase/schema.sql. Tables and purpose:
+
+- profiles: one row per Supabase Auth user; name, email, role, city, phone.
+- donors: donor blood group, last donation date, availability, and badges.
+- blood_banks: bank name, address, city, optional latitude/longitude, approval.
+- blood_batches: blood group, units, collection and expiry dates per bank.
+- requests: seeker, required blood group/units/city/urgency, target, status,
+  accepted donor, and timestamps.
+- request_timeline: append-on-status-change history for each request.
+- camps: bank-owned donation camp title, date, and place.
+- camp_rsvps: donor registrations for camps.
+- notifications: user-targeted request notifications, read state, and
+  pending/accepted/ignored response state.
+
+The schema includes foreign keys, uniqueness rules, blood-group and role/status
+checks, positive-unit checks, expiry-after-collection checks, indexes for city,
+blood group, request status, dates, notifications, and related lookups.
+
+Views:
+- donor_directory: donor search data and calculated response rate. A new donor
+  with no accepted/ignored responses receives a neutral 50% response rate.
+- bank_directory: exposes approved banks, the bank owner's own bank, and
+  administrator-visible banks.
+- camp_directory: provides camp cards and RSVP counts. Camp listings are
+  currently public, including listings attached to unapproved banks, to allow
+  donor camp discovery.
+
+Database-side logic:
+- handle_new_auth_user: creates a profile and, for donor or bank roles, the
+  associated role record after Supabase Auth sign-up.
+- is_donor_compatible: encodes red-cell donor/recipient compatibility.
+- request creation and transition triggers: validate request details, update
+  timestamps, record timeline events, and notify targets.
+- critical-request notification trigger: sends notifications to available,
+  compatible, eligible donors in the request city.
+- accept_blood_request: locks and validates a request, prevents a second
+  acceptance, checks donor notification/eligibility or approved bank-target
+  conditions, and records the accepting user.
+- complete_blood_request: permits the seeker or accepting recipient to mark
+  an accepted request fulfilled.
+- expire_stale_requests: expires open/notified requests older than 72 hours.
+  The current API invokes this during request reads; there is no scheduled
+  background expiration job in the project files.
+- get_accepted_donor_phone: returns the donor phone only to the seeker who owns
+  an accepted/fulfilled request.
+- get_accepted_seeker_contact: returns seeker name, phone, and city only to
+  the accepting donor for an accepted/fulfilled request.
+- get_admin_analytics: calculates stock, request status/month, and demand/
+  supply aggregates for the admin dashboard.
+- admin_remove_user: privileged account-removal operation.
+
+6. SECURITY AND PRIVACY MODEL
+
+- Row-level security is enabled on all nine application tables in the schema.
+- Profiles are readable by their owner and admins; profile role changes are
+  guarded so only admins (or the service role) can change a role.
+- Users can create non-admin profiles only for their own Auth identity.
+- Donors can manage their own donor record; administrator access is supported.
+- Bank owners manage their bank, stock, and camps; bank approval changes are
+  protected for administrator-only use.
+- Requests are readable only by the seeker, accepting recipient, administrator,
+  directly targeted bank, or a user who received a request notification.
+- Request timelines follow the same visibility rule as their request.
+- Notifications are scoped to their recipient, with limited administrator
+  oversight.
+- Camp RSVPs are scoped to the donor, camp owner, or administrator.
+- Donor phone is not part of the public donor directory. It is returned only
+  after acceptance through the guarded RPC described above.
+- The accepted-seeker contact RPC enforces that the caller is the accepting
+  donor before returning seeker contact information.
+- Frontend VITE_SUPABASE_* values must only contain the Supabase project URL
+  and public publishable/anon key. A Supabase service-role/secret key must
+  never be placed in frontend environment variables or committed.
+
+This is an application-level summary of the checked-in schema, not a
+third-party penetration test or proof that the live Supabase project has the
+same schema and settings.
+
+7. BLOOD MATCHING AND ELIGIBILITY
+
+Compatibility is recipient group -> allowed donor groups, implemented both in
+src/utils/compatibility.js and the database function:
+- A+ recipient: A+, A-, O+, O-.
+- A- recipient: A-, O-.
+- B+ recipient: B+, B-, O+, O-.
+- B- recipient: B-, O-.
+- AB+ recipient: all groups.
+- AB- recipient: A-, B-, AB-, O-.
+- O+ recipient: O+, O-.
+- O- recipient: O-.
+
+Donor eligibility uses last_donation_date and a 90-day minimum interval. The
+same core eligibility condition is checked by the database when generating
+critical notifications and accepting donor requests.
+
+Search filters donors by city, compatible group, availability, and eligibility.
+The ranking utility then considers city match, response rate, time since last
+donation, and badges.
+
+Bank stock display and blood search disregard expired batches by comparing
+expires_on with the current date. The bank dashboard flags groups with fewer
+than five non-expired units as low stock.
+
+8. REQUEST AND REALTIME LIFECYCLE
+
+Expected statuses:
+Open -> Notified -> Accepted -> Fulfilled
+Open/Notified -> Expired
+
+- A seeker creates a request through a database RPC.
+- A database trigger creates timeline history and notifications for the
+  specified target. Critical requests also notify eligible compatible donors
+  in the same city.
+- Request notifications are subscribed to through Supabase Realtime and drive
+  the notification list and bell count without a manual page refresh.
+- Eligible notified donors can accept; banks can accept requests specifically
+  targeted to their approved bank account.
+- The database serializes acceptance and rejects already-accepted or
+  ineligible requests.
+- On acceptance, the appropriate seeker/donor contact information becomes
+  available through guarded RPC calls.
+- The seeker or accepted donor can mark an accepted request fulfilled.
+- Stale request expiry runs when request data is read, not on an independent
+  schedule.
+
+9. CURRENT KNOWN DEPLOYMENT ISSUE
+
+The Vercel screenshot shared on 29 November 2026 shows:
+"Could not find the function public.get_accepted_seeker_contact(p_request_id)
+in the schema cache".
+
+The frontend is calling this RPC, but the Supabase project connected to the
+deployed app does not currently expose it to PostgREST. The relevant migration
+is:
+supabase/migrations/20261129_camps_and_accepted_contacts.sql
+
+To fix:
+1. Open the exact Supabase project whose URL is configured in Vercel.
+2. Open Supabase SQL Editor.
+3. Execute the full contents of the migration above.
+4. If PostgREST still reports a schema-cache error, execute:
+   NOTIFY pgrst, 'reload schema';
+5. Refresh the deployed app and retry.
+
+The frontend does not normally need a redeploy for a database-only migration.
+If the migration fails, resolve the SQL error before retrying the app.
+
+The migration also changes camp listings to public and adds camps and requests
+to the Realtime publication. It is intended for a project where the original
+schema has already been installed. For a brand-new Supabase project, run the
+full supabase/schema.sql instead.
+
+10. ENVIRONMENT AND DEPLOYMENT
+
+Checked-in environment template: .env.example
+- VITE_SUPABASE_URL: Supabase project URL.
+- VITE_SUPABASE_ANON_KEY: Supabase publishable key or legacy anon key.
+- VITE_DEMO_MODE: set to false in production.
+
+The real .env file is excluded by .gitignore. Do not copy its values into this
+report or commit it.
+
+Supabase configuration required:
+- Run supabase/schema.sql for a new database.
+- Run the camp/contact migration on an existing database.
+- Configure Authentication email provider and turn off Confirm email if
+  accounts should sign in immediately after registration.
+- Configure Site URL and allowed redirect URLs for localhost and the deployed
+  Vercel domain.
+- Promote the intended admin through the SQL instructions in README.md.
+
+Vercel configuration:
+- Framework/build: Vite / npm run build.
+- Output directory: dist.
+- Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to Vercel environment
+  variables for the required deployment environments.
+- Keep VITE_DEMO_MODE=false.
+- Redeploy after changing frontend environment variables.
+- Ensure the deployed domain is included in Supabase Auth URL configuration.
+
+11. IMPLEMENTED UX AND PRESENTATION
+
+- Responsive navigation with desktop and mobile layouts.
+- Loading skeletons, empty states, and retryable data errors are implemented
+  as reusable components and used across data pages.
+- Success/error toasts are provided for shared data actions.
+- Login/register validates Indian mobile phone format; search validates positive
+  integer blood units; dashboard forms have submission state and validation.
+- Request acceptance is disabled for ineligible donors and pending submissions
+  are guarded against duplicate click submissions in the search flow.
+- Page titles, description metadata, SVG favicon, Apple touch icon, and a
+  web-app manifest are present.
+- 404 page is present.
+- The interface contains English and Hindi strings, but AuthContext currently
+  fixes language to English and does not provide a language switcher. Hindi
+  translation is therefore not currently user-selectable.
+- Dark mode can be toggled, but the theme state is held in React state and is
+  not persisted across reloads.
+
+12. DEMO DATA AND PRODUCTION MODE
+
+- No client-side seeded data or direct application localStorage data layer was
+  found in the current src tree.
+- Login.jsx contains hardcoded demo-account labels/emails and a demo password,
+  but the account shortcut panel is only rendered when VITE_DEMO_MODE=true.
+  Keep that variable false in production. The listed accounts still need to
+  exist in the connected Supabase project to work.
+- There is no checked-in standalone seed script for the requested presentation
+  dataset (40 donors, 8 banks, 25 requests) or documented ready-to-use test
+  accounts. The database is not automatically seeded by the frontend.
+- There is no role-switcher in the current production navigation.
+
+13. IMPORTANT FILE MAP
+
+- README.md: Supabase setup, email confirmation, admin promotion, local checks,
+  and deployment basics.
+- .env.example: names and placeholders for required Vite environment variables.
+- .gitignore: excludes real environment files, node_modules, and build output.
+- src/App.jsx: route definitions, access control, and page titles.
+- src/context/AuthContext.jsx: auth state, sign-in/up/out, theme.
+- src/context/DataContext.jsx: shared application data and subscriptions.
+- src/services/api.js: sole frontend data layer.
+- src/utils/compatibility.js: compatibility matrix.
+- src/utils/eligibility.js: donor eligibility interval.
+- src/utils/ranking.js: donor ranking score.
+- src/utils/validation.js: Indian mobile number validation.
+- src/pages/: role-specific and public screens.
+- src/components/: navigation, map, and data-state components.
+- supabase/schema.sql: complete database structure and policies.
+- supabase/migrations/20261129_camps_and_accepted_contacts.sql: updates an
+  existing database with public camp visibility, accepted seeker contacts,
+  and Realtime publication additions.
+- public/manifest.webmanifest, public/lifelink.svg: install metadata and icon.
+- index.html: page metadata, favicon, manifest, and app mount point.
+
+14. VALIDATION STATUS AND REMAINING WORK
+
+Most recent local verification after repairing src/services/api.js:
+- npm run build: passed.
+- npm run lint: exited successfully with existing React lint warnings.
+- Build output included a large JavaScript chunk warning (around 1.19 MB
+  uncompressed before gzip in that build).
+
+Not verified by the local build:
+- Live Vercel environment-variable values and deployment configuration.
+- Whether the migration has been run against the exact Supabase project used
+  by Vercel.
+- Live Auth configuration, including disabled email confirmation.
+- Live Realtime delivery across separate browsers/devices.
+- Full two-account seeker -> donor notification -> acceptance -> contact
+  details -> fulfilled timeline workflow.
+- Camp creation and visibility against the live database.
+- Admin promotion, moderation, or account deletion in the live project.
+- Production seeded presentation dataset and test accounts.
+
+Recommended immediate checklist:
+1. Apply the migration to the Supabase project connected to Vercel.
+2. Confirm the Vercel Supabase URL and public key match that same project.
+3. Confirm Supabase Auth URL settings include the deployed domain and Confirm
+   email is disabled if immediate signup is desired.
+4. Retry donor dashboard; then test a seeker/donor request using two separate
+   browser sessions.
+5. Create a camp as a bank and check it as a donor.
+6. Set VITE_DEMO_MODE=false and verify no demo shortcut appears on production.
+7. Decide whether to create and document a separate presentation seed script
+   and test accounts.
